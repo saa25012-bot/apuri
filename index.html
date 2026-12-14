@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HARVEST TYCOON - 雲の上の黄金農場</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: M PLUS Rounded 1c & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --font-main: 'M PLUS Rounded 1c', 'Inter', sans-serif;
+    }
+    body {
+      font-family: var(--font-main);
+      background: linear-gradient(135deg, #e0f2fe 0%, #dcfce7 50%, #fef9c3 100%);
+      color: #1e293b;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    /* クラフト風立体ボタン */
+    .btn-craft {
+      transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
+    }
+    .btn-craft:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+    }
+    .btn-craft:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: translateY(2px);
+    }
+    /* 選択中ツール枠 */
+    .tool-active {
+      ring: 3px;
+      box-shadow: 0 0 0 3px #f59e0b, 0 6px 12px rgba(245, 158, 11, 0.35);
+      transform: translateY(-2px);
+    }
+    /* キャンバスコンテナ */
+    #canvas-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 540px;
+      border-radius: 1.25rem;
+      overflow: hidden;
+      box-shadow: inset 0 2px 10px rgba(0,0,0,0.08), 0 10px 25px -5px rgba(22, 101, 52, 0.15);
+      background: #7dd3fc;
+    }
+    @media (max-width: 640px) {
+      #canvas-wrapper {
+        aspect-ratio: 1 / 1;
+      }
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    /* 天候アニメーションバッジ */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== ヘッダー ==================== -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-emerald-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- ロゴ＆タイトル -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-md border-2 border-white">
+          🌾
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-emerald-950 leading-tight tracking-tight">
+            HARVEST TYCOON
+          </h1>
+          <p class="text-[11px] font-bold text-emerald-700 leading-none">雲の上の黄金農場</p>
+        </div>
+      </div>
+
+      <!-- ステータスバー（資金・レベル・天候） -->
+      <div class="flex items-center gap-2 sm:gap-4 order-3 lg:order-2 w-full lg:w-auto justify-between lg:justify-center bg-emerald-50/90 px-3 py-1.5 rounded-2xl border border-emerald-200">
+        <!-- 所持金 -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-lg">💰</span>
+          <div>
+            <div class="text-[10px] font-bold text-emerald-700 leading-none">所持金</div>
+            <div id="ui-money" class="text-sm sm:text-base font-extrabold text-amber-600 tabular-nums">500 G</div>
+          </div>
+        </div>
+
+        <div class="h-6 w-px bg-emerald-200"></div>
+
+        <!-- 農場ランク -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-lg">⭐</span>
+          <div>
+            <div class="text-[10px] font-bold text-emerald-700 leading-none">農場Lv.<span id="ui-level">1</span></div>
+            <div class="w-16 sm:w-24 h-2 bg-emerald-200 rounded-full overflow-hidden mt-1">
+              <div id="ui-xp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="h-6 w-px bg-emerald-200"></div>
+
+        <!-- 天候・季節 -->
+        <div id="ui-weather-badge" class="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-sky-200 shadow-sm animate-float">
+          <span id="ui-weather-icon" class="text-lg">☀️</span>
+          <div>
+            <div id="ui-weather-name" class="text-xs font-extrabold text-sky-900 leading-tight">快晴</div>
+            <div id="ui-weather-timer" class="text-[10px] font-bold text-sky-600 leading-none">あと 45秒</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- アカウント・クラウド保存・サウンド -->
+      <div class="flex items-center gap-1.5 sm:gap-2 order-2 lg:order-3">
+        <!-- サウンド切替 -->
+        <button id="btn-sound" title="効果音 ON/OFF" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition text-sm font-bold">
+          🔊
+        </button>
+
+        <!-- 同期ステータス＆手動セーブ -->
+        <button id="btn-manual-save" title="今すぐセーブ" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 text-xs font-bold transition">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="sync-status-text">ゲスト保存</span>
+          <span class="hidden sm:inline">💾</span>
+        </button>
+
+        <!-- ログイン / ユーザー情報 -->
+        <div id="auth-container">
+          <button id="btn-login" class="btn-craft flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs sm:text-sm font-extrabold">
+            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/></svg>
+            <span>Googleログイン</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== ドメイン未承認エラー案内バナー（必要時のみ表示） ==================== -->
+  <div id="domain-error-banner" class="hidden bg-rose-50 border-b-2 border-rose-400 px-4 py-3 shadow-md">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <span class="text-2xl">⚠️</span>
+        <div class="text-xs sm:text-sm text-rose-950">
+          <p class="font-extrabold text-rose-700">GitHub PagesのドメインがFirebaseで未承認です（auth/unauthorized-domain）</p>
+          <p class="mt-0.5 leading-relaxed">
+            Googleログインを有効にするには、<a href="https://console.firebase.google.com/project/apuri-938f6/authentication/settings" target="_blank" rel="noopener" class="underline font-bold text-blue-700 hover:text-blue-900">Firebase Console &gt; Authentication &gt; Settings &gt; 承認済みドメイン</a> に、現在のドメイン
+            <code id="current-hostname-display" class="px-1.5 py-0.5 bg-rose-200/80 rounded font-mono font-bold text-rose-900"></code>
+            を追加してください。（※追加まではゲストモードで引き続き遊べます！）
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+        <button id="btn-copy-domain" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg shadow">
+          ドメインをコピー
+        </button>
+        <button id="btn-close-domain-banner" class="px-2.5 py-1.5 bg-rose-200 hover:bg-rose-300 text-rose-900 text-xs font-bold rounded-lg">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== メインコンテンツ ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    
+    <!-- 左カラム：クエスト・市場相場・クラウドランキング (4列) -->
+    <section class="lg:col-span-4 flex flex-col gap-4 order-2 lg:order-1">
+      
+      <!-- 農協ミッション（クエスト） -->
+      <div class="bg-white/90 backdrop-blur rounded-2xl p-4 border border-amber-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-extrabold text-amber-900 flex items-center gap-1.5">
+            <span>📜</span> 農協からの特別依頼
+          </h2>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">達成でボーナス!</span>
+        </div>
+        <div id="quest-card" class="bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl p-3 border border-amber-200/80">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p id="quest-title" class="text-xs sm:text-sm font-extrabold text-slate-800">ラディッシュを3回収穫しよう</p>
+              <p id="quest-reward" class="text-xs font-bold text-amber-600 mt-0.5">報酬: +250 G & 経験値 +30</p>
+            </div>
+            <span id="quest-progress-text" class="text-xs font-extrabold bg-white px-2.5 py-1 rounded-lg border border-amber-300 text-amber-800 shrink-0">
+              0 / 3
+            </span>
+          </div>
+          <div class="w-full h-2 bg-amber-200/70 rounded-full overflow-hidden mt-2.5">
+            <div id="quest-progress-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- リアルタイム農産物市場（出荷＆相場） -->
+      <div class="bg-white/90 backdrop-blur rounded-2xl p-4 border border-emerald-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <div>
+            <h2 class="text-sm font-extrabold text-emerald-950 flex items-center gap-1.5">
+              <span>📈</span> リアルタイム市場・出荷場
+            </h2>
+            <p class="text-[11px] text-slate-500 font-bold">相場変動まで <span id="market-timer" class="text-emerald-700">20</span>秒</p>
+          </div>
+          <button id="btn-sell-all" class="btn-craft px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-extrabold">
+            一括出荷 (+<span id="sell-all-value">0</span>G)
+          </button>
+        </div>
+
+        <div id="market-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+
+      <!-- クラウド総資産ランキング (Firestore) -->
+      <div class="bg-white/90 backdrop-blur rounded-2xl p-4 border border-indigo-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-extrabold text-indigo-950 flex items-center gap-1.5">
+            <span>🏆</span> 世界長者番付 TOP10
+          </h2>
+          <button id="btn-refresh-leaderboard" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2 py-1 rounded-lg">
+            🔄 更新
+          </button>
+        </div>
+        <div id="leaderboard-list" class="space-y-1.5 text-xs">
+          <div class="text-center py-4 text-slate-400 font-bold">ランキングを読み込み中...</div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 中央・右カラム：ファームキャンバス＋ツールバー＋設備ショップ (8列) -->
+    <section class="lg:col-span-8 flex flex-col gap-4 order-1 lg:order-2">
+      
+      <!-- ファームキャンバスエリア -->
+      <div class="bg-white/90 backdrop-blur rounded-3xl p-3 sm:p-4 border border-emerald-200 shadow-md">
+        <!-- 上部ガイド＆農地拡張ボタン -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-extrabold">
+              🌱 農地サイズ: <span id="ui-grid-size" class="ml-1">3 × 3</span>
+            </span>
+            <span id="ui-weather-effect-desc" class="text-xs font-bold text-sky-700 hidden sm:inline">
+              ☀️ 穏やかな日差しで順調に育っています
+            </span>
+          </div>
+
+          <button id="btn-expand-land" class="btn-craft px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-extrabold flex items-center gap-1">
+            <span>🚜 農地拡張 (4×4へ)</span>
+            <span class="bg-black/20 px-1.5 py-0.5 rounded text-[11px]">1,500 G</span>
+          </button>
+        </div>
+
+        <!-- HTML5 Canvas -->
+        <div id="canvas-wrapper">
+          <canvas id="farm-canvas"></canvas>
+          
+          <!-- キャンバス内オーバーレイヒント -->
+          <div class="absolute bottom-2.5 left-3 right-3 pointer-events-none flex justify-between items-end">
+            <div id="tile-inspector" class="bg-slate-900/75 backdrop-blur-sm text-white px-3 py-1.5 rounded-xl text-[11px] font-bold opacity-0 transition-opacity duration-200">
+              区画情報
+            </div>
+            <div class="bg-white/85 backdrop-blur-sm text-emerald-950 px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold shadow">
+              💡 畑をタップ/ドラッグして作業！
+            </div>
+          </div>
+        </div>
+
+        <!-- 作業ツール＆種選択ドック -->
+        <div class="mt-3">
+          <div class="text-[11px] font-extrabold text-slate-500 mb-1.5 flex items-center justify-between">
+            <span>🛠️ 作業ツール ＆ タネ選択（タップして畑をなぞると連続作業！）</span>
+            <span id="selected-tool-label" class="text-amber-700">選択中: ラディッシュのタネ</span>
+          </div>
+          
+          <div id="toolbar-container" class="grid grid-cols-4 sm:grid-cols-8 gap-2">
+            <!-- JSで動的生成 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- アップグレード＆自動化ラボ -->
+      <div class="bg-white/90 backdrop-blur rounded-2xl p-4 border border-purple-200 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-purple-950 flex items-center gap-1.5">
+              <span>⚙️</span> 自動化・農業テクノロジー開発
+            </h2>
+            <p class="text-[11px] text-slate-500 font-bold">設備を強化して農場を自動＆超高効率に進化させよう！</p>
+          </div>
+        </div>
+
+        <div id="upgrades-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ==================== トースト通知コンテナ ==================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- ==================== Firebase & ゲームロジック (ES Modules) ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      collection,
+      query,
+      orderBy,
+      limit,
+      getDocs,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. Firebase 初期化（ご指定の設定を厳密に使用）
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyAu2ImqoIZ5OEBozWvfHe-MjACiSUrq6Zw",
+      authDomain: "apuri-938f6.firebaseapp.com",
+      projectId: "apuri-938f6",
+      storageBucket: "apuri-938f6.firebasestorage.app",
+      messagingSenderId: "36032578529",
+      appId: "1:36032578529:web:06d2818d016f40802c08a0"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const googleProvider = new GoogleAuthProvider();
+
+    // =========================================================================
+    // 2. サウンドエフェクトエンジン (Web Audio API - 外部ファイル不要)
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      play(type) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        if (type === 'plant') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (type === 'water') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(600, now);
+          osc.frequency.exponentialRampToValueAtTime(350, now + 0.12);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        } else if (type === 'harvest') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.setValueAtTime(659.25, now + 0.06); // E5
+          osc.frequency.setValueAtTime(783.99, now + 0.12); // G5
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } else if (type === 'rare') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(880, now + 0.08);
+          osc.frequency.setValueAtTime(1174.66, now + 0.16);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        } else if (type === 'coin') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(987.77, now); // B5
+          osc.frequency.setValueAtTime(1318.51, now + 0.07); // E6
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === 'upgrade') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(261.63, now);
+          osc.frequency.exponentialRampToValueAtTime(523.25, now + 0.18);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        }
+      }
+    }
+    const sfx = new SoundFX();
+
+    // =========================================================================
+    // 3. ゲームマスターデータ定義
+    // =========================================================================
+    const CROPS = {
+      radish: {
+        id: 'radish',
+        name: 'ラディッシュ',
+        icon: '🥗',
+        seedCost: 15,
+        baseSell: 42,
+        growTime: 6, // 秒
+        xp: 6,
+        unlockLv: 1,
+        regrow: false,
+        color: '#f43f5e',
+        desc: '超高速で育つ回転率バツグンの野菜'
+      },
+      corn: {
+        id: 'corn',
+        name: 'トウモロコシ',
+        icon: '🌽',
+        seedCost: 45,
+        baseSell: 135,
+        growTime: 14,
+        xp: 15,
+        unlockLv: 1,
+        regrow: false,
+        color: '#eab308',
+        desc: '安定した利益を生む王道穀物'
+      },
+      strawberry: {
+        id: 'strawberry',
+        name: 'あまおう苺',
+        icon: '🍓',
+        seedCost: 120,
+        baseSell: 190,
+        growTime: 18,
+        xp: 24,
+        unlockLv: 2,
+        regrow: true, // 連作可能！収穫後60%から再成長
+        color: '#ec4899',
+        desc: '【連作可能】一度植えると何度も収穫できる！'
+      },
+      pumpkin: {
+        id: 'pumpkin',
+        name: '大玉カボチャ',
+        icon: '🎃',
+        seedCost: 260,
+        baseSell: 780,
+        growTime: 28,
+        xp: 48,
+        unlockLv: 3,
+        regrow: false,
+        color: '#f97316',
+        desc: '肥沃な畑で巨大化(売値3倍)しやすい！'
+      },
+      goldenApple: {
+        id: 'goldenApple',
+        name: '神秘の黄金リンゴ',
+        icon: '🍏',
+        seedCost: 850,
+        baseSell: 2800,
+        growTime: 45,
+        xp: 120,
+        unlockLv: 5,
+        regrow: true,
+        color: '#facc15',
+        desc: '【伝説・連作】超高額取引される奇跡の果実'
+      }
+    };
+
+    const WEATHERS = [
+      { id: 'sunny', name: '快晴', icon: '☀️', duration: 45, desc: '穏やかな日差しで順調に育っています', growMult: 1.0, priceMult: 1.0 },
+      { id: 'rain', name: '恵みの雨', icon: '🌧️', duration: 35, desc: '全区画に自動で水やり＆肥沃度アップ！', growMult: 1.25, priceMult: 1.0 },
+      { id: 'rainbow', name: '豊作の虹', icon: '🌈', duration: 25, desc: 'ボーナスタイム！成長速度2倍＆売値1.5倍！', growMult: 2.0, priceMult: 1.5 },
+      { id: 'storm', name: '嵐の接近', icon: '⛈️', duration: 25, desc: '成長1.4倍！乗り越えると土壌が超肥沃に！', growMult: 1.4, priceMult: 1.15 }
+    ];
+
+    const UPGRADES_DEF = [
+      {
+        id: 'hoe',
+        name: '黄金のクワ＆収穫カゴ',
+        icon: '🧺',
+        baseCost: 200,
+        costMult: 1.75,
+        maxLv: 15,
+        desc: (lv) => `収穫量と売値が +${lv * 15}% アップ`
+      },
+      {
+        id: 'sprinkler',
+        name: '自動スプリンクラー網',
+        icon: '💦',
+        baseCost: 350,
+        costMult: 1.85,
+        maxLv: 10,
+        desc: (lv) => lv === 0 ? '毎秒自動で畑に水やりを行う' : `毎秒全区画の水分を +${lv * 6}% 自動補給`
+      },
+      {
+        id: 'lab',
+        name: '品種改良バイオラボ',
+        icon: '🧬',
+        baseCost: 500,
+        costMult: 1.9,
+        maxLv: 12,
+        desc: (lv) => `黄金・巨大レア作物の発生率 +${lv * 4}%`
+      },
+      {
+        id: 'drone',
+        name: 'AI収穫ドローン',
+        icon: '🚁',
+        baseCost: 900,
+        costMult: 2.0,
+        maxLv: 8,
+        desc: (lv) => lv === 0 ? '完熟した作物を自動収穫する' : `${Math.max(1.5, (10 - lv * 1.1)).toFixed(1)}秒ごとに自動収穫`
+      }
+    ];
+
+    const LAND_EXPANSIONS = [
+      { size: 3, cost: 0 },
+      { size: 4, cost: 1500 },
+      { size: 5, cost: 6500 }
+    ];
+
+    // =========================================================================
+    // 4. ゲーム状態 (State) 管理
+    // =========================================================================
+    const LOCAL_STORAGE_KEY = 'harvest_tycoon_save_v1';
+
+    function createDefaultPlots(size) {
+      const plots = [];
+      for (let i = 0; i < size * size; i++) {
+        plots.push({
+          cropId: null,
+          growth: 0,      // 0 ~ 100
+          water: 60,      // 0 ~ 100
+          fertility: 60,  // 0 ~ 100
+          isGolden: false,
+          isGiant: false,
+          lastCropId: null
+        });
+      }
+      return plots;
+    }
+
+    function createInitialState() {
+      return {
+        money: 500,
+        totalEarned: 500,
+        level: 1,
+        xp: 0,
+        gridSize: 3,
+        plots: createDefaultPlots(3),
+        inventory: {
+          radish: 0,
+          corn: 0,
+          strawberry: 0,
+          pumpkin: 0,
+          goldenApple: 0,
+          goldenBonus: 0 // レア収穫による追加ストック価値
+        },
+        upgrades: {
+          hoe: 0,
+          sprinkler: 0,
+          lab: 0,
+          drone: 0
+        },
+        quest: {
+          type: 'harvest',
+          targetCrop: 'radish',
+          targetCount: 3,
+          current: 0,
+          rewardMoney: 250,
+          rewardXp: 30,
+          title: 'ラディッシュを3回収穫しよう'
+        },
+        stats: {
+          totalHarvested: 0
+        },
+        updatedAt: Date.now()
+      };
+    }
+
+    let state = createInitialState();
+    let currentUser = null;
+    let isCloudSyncing = false;
+    let lastCloudSaveTime = 0;
+
+    // リアルタイム動的変数（セーブ不要な環境状態）
+    let selectedTool = 'seed_radish'; // 'harvest', 'water', 'fertilizer', 'seed_xxx'
+    let weatherIndex = 0;
+    let weatherTimeLeft = WEATHERS[0].duration;
+    let marketMultipliers = {
+      radish: 1.0,
+      corn: 1.0,
+      strawberry: 1.0,
+      pumpkin: 1.0,
+      goldenApple: 1.0
+    };
+    let marketTrends = {
+      radish: 'flat',
+      corn: 'up',
+      strawberry: 'flat',
+      pumpkin: 'up',
+      goldenApple: 'flat'
+    };
+    let marketTimer = 20;
+    let droneCooldown = 0;
+
+    // Canvas エフェクト用
+    let floatingTexts = [];
+    let particles = [];
+    let hoveredTileIndex = -1;
+    let isPointerDown = false;
+
+    // =========================================================================
+    // 5. セーブ＆ロード・Firebase Firestore 同期ロジック
+    // =========================================================================
+    function updateSyncBadge(status, text) {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-status-text');
+      label.textContent = text;
+      dot.className = 'w-2 h-2 rounded-full ' + (
+        status === 'synced' ? 'bg-emerald-500' :
+        status === 'syncing' ? 'bg-blue-500 animate-ping' :
+        status === 'error' ? 'bg-rose-500' : 'bg-amber-500'
+      );
+    }
+
+    function saveToLocal() {
+      try {
+        state.updatedAt = Date.now();
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('LocalStorage save failed:', e);
+      }
+    }
+
+    function loadFromLocal() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = mergeSaveData(parsed);
+        }
+      } catch (e) {
+        console.warn('LocalStorage load failed:', e);
+      }
+    }
+
+    // セーブデータの安全なマージ（バージョンアップ互換性）
+    function mergeSaveData(data) {
+      const base = createInitialState();
+      const merged = {
+        ...base,
+        ...data,
+        inventory: { ...base.inventory, ...(data.inventory || {}) },
+        upgrades: { ...base.upgrades, ...(data.upgrades || {}) },
+        quest: { ...base.quest, ...(data.quest || {}) },
+        stats: { ...base.stats, ...(data.stats || {}) }
+      };
+      const expectedPlots = merged.gridSize * merged.gridSize;
+      if (!Array.isArray(merged.plots) || merged.plots.length !== expectedPlots) {
+        merged.plots = createDefaultPlots(merged.gridSize);
+      }
+      return merged;
+    }
+
+    async function saveToCloud(force = false) {
+      saveToLocal();
+      if (!currentUser) {
+        updateSyncBadge('guest', 'ゲスト保存');
+        return;
+      }
+      const now = Date.now();
+      if (!force && (isCloudSyncing || now - lastCloudSaveTime < 8000)) {
+        return;
+      }
+
+      isCloudSyncing = true;
+      updateSyncBadge('syncing', 'クラウド同期中...');
+
+      try {
+        // 1. 個人農場データの保存: farms/{uid}
+        const farmRef = doc(db, 'farms', currentUser.uid);
+        await setDoc(farmRef, {
+          ...state,
+          ownerName: currentUser.displayName || '名無しの農場主',
+          photoURL: currentUser.photoURL || '',
+          updatedAt: Date.now(),
+          serverUpdatedAt: serverTimestamp()
+        });
+
+        // 2. 総資産ランキングの更新: leaderboard/{uid}
+        const netWorth = Math.floor(state.money + calculateInventoryValue());
+        const lbRef = doc(db, 'leaderboard', currentUser.uid);
+        await setDoc(lbRef, {
+          uid: currentUser.uid,
+          name: currentUser.displayName || '名無しの農場主',
+          photoURL: currentUser.photoURL || '',
+          netWorth: netWorth,
+          totalEarned: Math.floor(state.totalEarned),
+          level: state.level,
+          gridSize: state.gridSize,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+
+        lastCloudSaveTime = Date.now();
+        updateSyncBadge('synced', 'クラウド保存済');
+        if (force) {
+          showToast('☁️ クラウドにセーブ＆ランキング更新しました！', 'success');
+          fetchLeaderboard();
+        }
+      } catch (err) {
+        console.error('Firestore save error:', err);
+        updateSyncBadge('error', '同期エラー');
+        if (force) {
+          showToast('クラウド保存に失敗しました（Firestoreルール等を確認してください）', 'error');
+        }
+      } finally {
+        isCloudSyncing = false;
+      }
+    }
+
+    async function loadFromCloud(user) {
+      updateSyncBadge('syncing', 'データ読込中...');
+      try {
+        const farmRef = doc(db, 'farms', user.uid);
+        const snap = await getDoc(farmRef);
+        if (snap.exists()) {
+          const cloudData = snap.data();
+          // クラウドとローカルの新しい方を採用（初回ログイン時はローカルデータを引き継げるように配慮）
+          if (!localStorage.getItem(LOCAL_STORAGE_KEY) || (cloudData.updatedAt || 0) >= (state.updatedAt || 0)) {
+            state = mergeSaveData(cloudData);
+            showToast(`おかえりなさい、${user.displayName}さん！クラウドデータを復元しました`, 'success');
+          } else {
+            await saveToCloud(true);
+            showToast('ローカルの進行状況をクラウドに統合しました！', 'success');
+          }
+        } else {
+          // 新規クラウドユーザー：現在のゲストデータをそのままクラウドへ保存
+          await saveToCloud(true);
+          showToast(`ようこそ ${user.displayName}さん！クラウド農場を開設しました`, 'success');
+        }
+        updateSyncBadge('synced', 'クラウド保存済');
+        renderAllUI();
+        fetchLeaderboard();
+      } catch (err) {
+        console.error('Firestore load error:', err);
+        updateSyncBadge('error', '読込エラー');
+      }
+    }
+
+    // =========================================================================
+    // 6. ランキング取得 (Firestore leaderboard コレクション)
+    // =========================================================================
+    async function fetchLeaderboard() {
+      const container = document.getElementById('leaderboard-list');
+      try {
+        const q = query(
+          collection(db, 'leaderboard'),
+          orderBy('netWorth', 'desc'),
+          limit(10)
+        );
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) {
+          container.innerHTML = `<div class="text-center py-4 text-slate-400 font-bold">まだランキングデータがありません。<br>Googleログインして1位を目指そう！</div>`;
+          return;
+        }
+
+        let html = '';
+        let rank = 1;
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          const isMe = currentUser && d.uid === currentUser.uid;
+          const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `<span class="w-5 inline-block text-center font-extrabold text-slate-400">${rank}</span>`;
+          html += `
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl ${isMe ? 'bg-indigo-100 border border-indigo-300' : 'bg-slate-50'}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm shrink-0">${medal}</span>
+                <img src="${d.photoURL || 'https://placehold.co/32x32/e2e8f0/475569?text=🌾'}" onerror="this.src='https://placehold.co/32x32/e2e8f0/475569?text=🌾'" class="w-5 h-5 rounded-full object-cover shrink-0" alt="" />
+                <span class="font-extrabold text-slate-800 truncate">${escapeHtml(d.name || '農場主')}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.2 bg-emerald-100 text-emerald-800 rounded shrink-0">Lv.${d.level || 1}</span>
+              </div>
+              <span class="font-extrabold text-amber-600 tabular-nums shrink-0 ml-2">${Number(d.netWorth || 0).toLocaleString()} G</span>
+            </div>
+          `;
+          rank++;
+        });
+        container.innerHTML = html;
+      } catch (err) {
+        console.warn('Leaderboard fetch failed:', err);
+        container.innerHTML = `<div class="text-center py-3 text-slate-400 font-bold">ランキングの取得に失敗しました<br><span class="text-[10px]">(Firestoreのセキュリティルールをご確認ください)</span></div>`;
+      }
+    }
+
+    // =========================================================================
+    // 7. Google 認証ハンドリング（GitHub Pagesドメインエラー親切表示付き）
+    // =========================================================================
+    async function handleGoogleLogin() {
+      sfx.init();
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (error) {
+        console.error('Google Sign-In Error:', error);
+        if (error.code === 'auth/unauthorized-domain') {
+          const banner = document.getElementById('domain-error-banner');
+          const hostEl = document.getElementById('current-hostname-display');
+          hostEl.textContent = window.location.hostname || 'localhost';
+          banner.classList.remove('hidden');
+          showToast('⚠️ Firebase側でこのドメインの承認が必要です（画面上部をご確認ください）', 'error');
+        } else if (error.code === 'auth/popup-closed-by-user') {
+          showToast('ログインがキャンセルされました', 'info');
+        } else {
+          showToast(`ログインエラー: ${error.message}`, 'error');
+        }
+      }
+    }
+
+    async function handleLogout() {
+      try {
+        await saveToCloud(true);
+        await signOut(auth);
+        showToast('ログアウトしました（ゲストモードに切り替わりました）', 'info');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      const authContainer = document.getElementById('auth-container');
+      if (user) {
+        authContainer.innerHTML = `
+          <div class="flex items-center gap-2 bg-indigo-50 pl-2 pr-1.5 py-1 rounded-xl border border-indigo-200">
+            <img src="${user.photoURL || 'https://placehold.co/32x32/6366f1/ffffff?text=U'}" onerror="this.src='https://placehold.co/32x32/6366f1/ffffff?text=U'" class="w-6 h-6 rounded-full border border-white" alt="avatar">
+            <span class="text-xs font-extrabold text-indigo-950 max-w-[80px] truncate hidden sm:inline">${escapeHtml(user.displayName || 'プレイヤー')}</span>
+            <button id="btn-logout" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 text-[11px] font-extrabold border border-slate-200 transition">
+              ログアウト
+            </button>
+          </div>
+        `;
+        document.getElementById('btn-logout').addEventListener('click', handleLogout);
+        loadFromCloud(user);
+      } else {
+        authContainer.innerHTML = `
+          <button id="btn-login" class="btn-craft flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs sm:text-sm font-extrabold">
+            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/></svg>
+            <span>Googleログイン</span>
+          </button>
+        `;
+        document.getElementById('btn-login').addEventListener('click', handleGoogleLogin);
+        updateSyncBadge('guest', 'ゲスト保存');
+      }
+    });
+
+    // =========================================================================
+    // 8. ゲームコアロジック（植え付け・水やり・肥料・収穫・市場・クエスト）
+    // =========================================================================
+    function addXp(amount) {
+      state.xp += amount;
+      let nextLevelXp = state.level * 100;
+      let leveledUp = false;
+      while (state.xp >= nextLevelXp) {
+        state.xp -= nextLevelXp;
+        state.level++;
+        nextLevelXp = state.level * 100;
+        leveledUp = true;
+      }
+      if (leveledUp) {
+        sfx.play('rare');
+        showToast(`🎉 農場レベルが Lv.${state.level} にアップ！新しい作物が解放されたかも！`, 'success');
+        renderToolbar();
+      }
+    }
+
+    function interactWithPlot(index, isAutoDrone = false) {
+      const plot = state.plots[index];
+      if (!plot) return;
+
+      const pos = getTileScreenCenter(index);
+
+      // 1. 完熟している場合は、どのツール選択中でも優先して収穫！（快適性重視）
+      if (plot.cropId && plot.growth >= 100) {
+        harvestPlot(index, pos, isAutoDrone);
+        return;
+      }
+
+      if (isAutoDrone) return;
+
+      // 2. 選択中のツールに応じたアクション
+      if (selectedTool === 'water') {
+        if (plot.water < 100) {
+          plot.water = Math.min(100, plot.water + 45);
+          sfx.play('water');
+          spawnParticles(pos.x, pos.y, '#38bdf8', 8);
+          addFloatingText(pos.x, pos.y - 10, '💧 潤いUP!', '#0284c7');
+        }
+      } else if (selectedTool === 'fertilizer') {
+        const cost = 20;
+        if (state.money < cost) {
+          showToast('肥料代 (20G) が足りません！', 'error');
+          return;
+        }
+        if (plot.fertility < 100) {
+          state.money -= cost;
+          plot.fertility = Math.min(100, plot.fertility + 40);
+          sfx.play('plant');
+          spawnParticles(pos.x, pos.y, '#a855f7', 10);
+          addFloatingText(pos.x, pos.y - 10, '✨ 肥沃度UP!', '#7e22ce');
+          updateHeaderUI();
+        }
+      } else if (selectedTool.startsWith('seed_')) {
+        const cropId = selectedTool.replace('seed_', '');
+        const crop = CROPS[cropId];
+        if (!crop) return;
+
+        if (state.level < crop.unlockLv) {
+          showToast(`Lv.${crop.unlockLv} で解放されます！`, 'info');
+          return;
+        }
+        if (plot.cropId !== null) {
+          // 既に何か植わっている場合、水が少なければ自動で水やりしてあげる親切設計
+          if (plot.water < 70) {
+            plot.water = Math.min(100, plot.water + 35);
+            sfx.play('water');
+            spawnParticles(pos.x, pos.y, '#38bdf8', 6);
+            addFloatingText(pos.x, pos.y - 10, '💧 水やり', '#0284c7');
+          }
+          return;
+        }
+        if (state.money < crop.seedCost) {
+          showToast(`${crop.name}のタネ (${crop.seedCost}G) が買えません！`, 'error');
+          return;
+        }
+
+        // タネまき実行
+        state.money -= crop.seedCost;
+        plot.cropId = cropId;
+        plot.growth = 0;
+
+        // 輪作ボーナス：前回と違う作物を植えると肥沃度が回復！
+        if (plot.lastCropId && plot.lastCropId !== cropId) {
+          plot.fertility = Math.min(100, plot.fertility + 12);
+          addFloatingText(pos.x, pos.y - 22, '♻️ 輪作ボーナス! 肥沃度+12', '#15803d');
+        }
+
+        // レア作物判定（肥沃度＋バイオラボLvで確率上昇）
+        const labBonus = state.upgrades.lab * 0.04;
+        const fertilityBonus = (plot.fertility / 100) * 0.12;
+        const rareChance = 0.04 + labBonus + fertilityBonus;
+
+        plot.isGolden = Math.random() < rareChance;
+        plot.isGiant = !plot.isGolden && Math.random() < (rareChance * 1.3);
+
+        sfx.play('plant');
+        spawnParticles(pos.x, pos.y, '#4ade80', 8);
+        addFloatingText(pos.x, pos.y - 8, `-${crop.seedCost}G 🌱`, '#166534');
+        updateHeaderUI();
+      }
+    }
+
+    function harvestPlot(index, pos, isAutoDrone = false) {
+      const plot = state.plots[index];
+      const crop = CROPS[plot.cropId];
+      if (!crop) return;
+
+      // 収穫量倍率（黄金のクワ + 肥沃度ボーナス）
+      const hoeMult = 1 + state.upgrades.hoe * 0.15;
+      const fertMult = 0.8 + (plot.fertility / 100) * 0.6;
+      let count = Math.max(1, Math.round(1 * hoeMult * fertMult));
+
+      let popupMsg = `${crop.icon} +${count}`;
+      let popupColor = '#15803d';
+
+      if (plot.isGolden) {
+        count *= 3;
+        popupMsg = `✨黄金の${crop.name}! ×${count}`;
+        popupColor = '#d97706';
+        if (!isAutoDrone) sfx.play('rare');
+        spawnParticles(pos.x, pos.y, '#facc15', 22);
+      } else if (plot.isGiant) {
+        count *= 2;
+        popupMsg = `🔥巨大${crop.name}! ×${count}`;
+        popupColor = '#ea580c';
+        if (!isAutoDrone) sfx.play('rare');
+        spawnParticles(pos.x, pos.y, '#fb923c', 16);
+      } else {
+        if (!isAutoDrone) sfx.play('harvest');
+        spawnParticles(pos.x, pos.y, crop.color, 12);
+      }
+
+      state.inventory[crop.id] = (state.inventory[crop.id] || 0) + count;
+      state.stats.totalHarvested++;
+      addXp(crop.xp);
+      updateQuestProgress(crop.id, 1);
+
+      addFloatingText(pos.x, pos.y - 12, popupMsg, popupColor);
+
+      // 土壌の栄養消費
+      plot.fertility = Math.max(10, plot.fertility - 14);
+      plot.lastCropId = crop.id;
+
+      // 連作作物なら60%から再スタート、そうでなければ更地へ
+      if (crop.regrow) {
+        plot.growth = 55;
+        plot.isGolden = false;
+        plot.isGiant = false;
+      } else {
+        plot.cropId = null;
+        plot.growth = 0;
+        plot.isGolden = false;
+        plot.isGiant = false;
+      }
+
+      updateHeaderUI();
+      renderMarket();
+      saveToCloud(false);
+    }
+
+    // 市場での作物売却
+    function getCropCurrentPrice(cropId) {
+      const crop = CROPS[cropId];
+      const weather = WEATHERS[weatherIndex];
+      const mMult = marketMultipliers[cropId] || 1.0;
+      const hoeMult = 1 + state.upgrades.hoe * 0.08;
+      return Math.round(crop.baseSell * mMult * weather.priceMult * hoeMult);
+    }
+
+    function calculateInventoryValue() {
+      let total = 0;
+      for (const cropId of Object.keys(CROPS)) {
+        const qty = state.inventory[cropId] || 0;
+        if (qty > 0) {
+          total += qty * getCropCurrentPrice(cropId);
+        }
+      }
+      return total;
+    }
+
+    function sellCrop(cropId) {
+      const qty = state.inventory[cropId] || 0;
+      if (qty <= 0) return;
+      const price = getCropCurrentPrice(cropId);
+      const earned = qty * price;
+
+      state.inventory[cropId] = 0;
+      state.money += earned;
+      state.totalEarned += earned;
+      sfx.play('coin');
+
+      showToast(`💰 ${CROPS[cropId].name} ×${qty} を出荷！ +${earned.toLocaleString()} G`, 'success');
+      updateHeaderUI();
+      renderMarket();
+      saveToCloud(false);
+    }
+
+    function sellAllCrops() {
+      const total = calculateInventoryValue();
+      if (total <= 0) {
+        showToast('出荷できる収穫物がまだありません！', 'info');
+        return;
+      }
+      for (const cropId of Object.keys(CROPS)) {
+        state.inventory[cropId] = 0;
+      }
+      state.money += total;
+      state.totalEarned += total;
+      sfx.play('coin');
+      showToast(`🚚 全ての収穫物を一括出荷！ +${total.toLocaleString()} G 獲得！`, 'success');
+      updateHeaderUI();
+      renderMarket();
+      saveToCloud(true);
+    }
+
+    // クエスト進行＆新規生成
+    function updateQuestProgress(harvestedCropId, amount) {
+      const q = state.quest;
+      if (q.type === 'harvest' && q.targetCrop === harvestedCropId) {
+        q.current += amount;
+        if (q.current >= q.targetCount) {
+          state.money += q.rewardMoney;
+          state.totalEarned += q.rewardMoney;
+          addXp(q.rewardXp);
+          sfx.play('rare');
+          showToast(`🎊 依頼達成！「${q.title}」報酬 +${q.rewardMoney}G！`, 'success');
+          generateNextQuest();
+        }
+        renderQuest();
+      }
+    }
+
+    function generateNextQuest() {
+      const unlockedCrops = Object.values(CROPS).filter(c => c.unlockLv <= state.level);
+      const picked = unlockedCrops[Math.floor(Math.random() * unlockedCrops.length)];
+      const count = 3 + Math.floor(Math.random() * (2 + state.level));
+      const rewardMoney = Math.round(picked.baseSell * count * 0.85);
+      const rewardXp = picked.xp * count;
+
+      state.quest = {
+        type: 'harvest',
+        targetCrop: picked.id,
+        targetCount: count,
+        current: 0,
+        rewardMoney,
+        rewardXp,
+        title: `${picked.name}を${count}回収穫しよう`
+      };
+    }
+
+    // 農地拡張
+    function expandLand() {
+      const nextExp = LAND_EXPANSIONS.find(e => e.size === state.gridSize + 1);
+      if (!nextExp) return;
+      if (state.money < nextExp.cost) {
+        showToast(`資金が足りません！（必要: ${nextExp.cost.toLocaleString()} G）`, 'error');
+        return;
+      }
+      state.money -= nextExp.cost;
+      const oldPlots = [...state.plots];
+      state.gridSize = nextExp.size;
+      const newPlots = createDefaultPlots(state.gridSize);
+
+      // 既存の畑データを引き継ぐ
+      for (let i = 0; i < Math.min(oldPlots.length, newPlots.length); i++) {
+        newPlots[i] = oldPlots[i];
+      }
+      state.plots = newPlots;
+      sfx.play('upgrade');
+      showToast(`🚜 農地を ${state.gridSize}×${state.gridSize} (${state.gridSize ** 2}区画) に拡張しました！`, 'success');
+      renderAllUI();
+      saveToCloud(true);
+    }
+
+    // アップグレード購入
+    function buyUpgrade(upgradeId) {
+      const def = UPGRADES_DEF.find(u => u.id === upgradeId);
+      if (!def) return;
+      const currentLv = state.upgrades[upgradeId] || 0;
+      if (currentLv >= def.maxLv) return;
+
+      const cost = Math.round(def.baseCost * Math.pow(def.costMult, currentLv));
+      if (state.money < cost) {
+        showToast(`資金が足りません！（必要: ${cost.toLocaleString()} G）`, 'error');
+        return;
+      }
+
+      state.money -= cost;
+      state.upgrades[upgradeId] = currentLv + 1;
+      sfx.play('upgrade');
+      showToast(`⚙️ 「${def.name}」が Lv.${currentLv + 1} に強化されました！`, 'success');
+      updateHeaderUI();
+      renderUpgrades();
+      saveToCloud(false);
+    }
+
+    // =========================================================================
+    // 9. メインゲームループ（成長・天候・市場変動・自動化）
+    // =========================================================================
+    let lastTickTime = performance.now();
+
+    function gameTick(now) {
+      const dt = Math.min(0.5, (now - lastTickTime) / 1000);
+      lastTickTime = now;
+
+      const weather = WEATHERS[weatherIndex];
+
+      // 1. 天候タイマー進行
+      weatherTimeLeft -= dt;
+      if (weatherTimeLeft <= 0) {
+        // 嵐を乗り越えたボーナス
+        if (weather.id === 'storm') {
+          state.plots.forEach(p => p.fertility = Math.min(100, p.fertility + 25));
+          showToast('⛈️ 嵐が去り、大地に豊かな栄養がもたらされました！(全肥沃度+25)', 'success');
+        }
+        weatherIndex = (weatherIndex + 1) % WEATHERS.length;
+        const nextW = WEATHERS[weatherIndex];
+        weatherTimeLeft = nextW.duration;
+        updateWeatherUI();
+      }
+      document.getElementById('ui-weather-timer').textContent = `あと ${Math.ceil(weatherTimeLeft)}秒`;
+
+      // 2. 市場相場タイマー進行
+      marketTimer -= dt;
+      if (marketTimer <= 0) {
+        marketTimer = 20;
+        updateMarketPrices();
+      }
+      document.getElementById('market-timer').textContent = Math.ceil(marketTimer);
+
+      // 3. 各区画の成長＆水分・スプリンクラー処理
+      const sprinklerLv = state.upgrades.sprinkler || 0;
+      for (let i = 0; i < state.plots.length; i++) {
+        const p = state.plots[i];
+
+        // 雨天時の自動水やり＆肥沃度アップ
+        if (weather.id === 'rain') {
+          p.water = Math.min(100, p.water + 12 * dt);
+          p.fertility = Math.min(100, p.fertility + 1.2 * dt);
+        }
+        // スプリンクラー設備による自動給水
+        if (sprinklerLv > 0) {
+          p.water = Math.min(100, p.water + (sprinklerLv * 6) * dt);
+        }
+
+        // 作物の成長
+        if (p.cropId && p.growth < 100) {
+          const crop = CROPS[p.cropId];
+          const waterFactor = p.water > 10 ? (0.65 + (p.water / 100) * 0.65) : 0.25;
+          const fertFactor = 0.8 + (p.fertility / 100) * 0.4;
+          const speed = (100 / crop.growTime) * waterFactor * fertFactor * weather.growMult;
+
+          p.growth = Math.min(100, p.growth + speed * dt);
+          p.water = Math.max(0, p.water - 2.2 * dt);
+        }
+      }
+
+      // 4. AI収穫ドローン稼働
+      const droneLv = state.upgrades.drone || 0;
+      if (droneLv > 0) {
+        droneCooldown -= dt;
+        if (droneCooldown <= 0) {
+          droneCooldown = Math.max(1.5, 10 - droneLv * 1.1);
+          const readyIdx = state.plots.findIndex(p => p.cropId && p.growth >= 100);
+          if (readyIdx !== -1) {
+            interactWithPlot(readyIdx, true);
+          }
+        }
+      }
+
+      // 5. パーティクル＆フローティングテキスト更新
+      updateVisualEffects(dt);
+
+      // 6. Canvas 描画
+      drawFarmCanvas(now);
+
+      requestAnimationFrame(gameTick);
+    }
+
+    function updateMarketPrices() {
+      for (const cropId of Object.keys(CROPS)) {
+        const prev = marketMultipliers[cropId];
+        // 0.75倍 ～ 1.65倍 の間で変動
+        const next = Number((0.75 + Math.random() * 0.9).toFixed(2));
+        marketMultipliers[cropId] = next;
+        marketTrends[cropId] = next > prev + 0.05 ? 'up' : next < prev - 0.05 ? 'down' : 'flat';
+      }
+      renderMarket();
+      updateHeaderUI();
+    }
+
+    // =========================================================================
+    // 10. HTML5 Canvas アイソメトリック風リッチファーム描画
+    // =========================================================================
+    const canvas = document.getElementById('farm-canvas');
+    const ctx = canvas.getContext('2d');
+    let tileBounds = []; // クリック判定用の各タイルのポリゴン中心・半径
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById('canvas-wrapper');
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function getTileScreenCenter(index) {
+      return tileBounds[index] || { x: 200, y: 150, rx: 40, ry: 24 };
+    }
+
+    function drawFarmCanvas(now) {
+      const wrapper = document.getElementById('canvas-wrapper');
+      const W = wrapper.clientWidth;
+      const H = wrapper.clientHeight;
+      if (W === 0 || H === 0) return;
+
+      ctx.clearRect(0, 0, W, H);
+
+      const weather = WEATHERS[weatherIndex];
+
+      // 1. 空と雲の背景グラデーション（天候連動）
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+      if (weather.id === 'rain' || weather.id === 'storm') {
+        skyGrad.addColorStop(0, '#475569');
+        skyGrad.addColorStop(1, '#94a3b8');
+      } else if (weather.id === 'rainbow') {
+        skyGrad.addColorStop(0, '#38bdf8');
+        skyGrad.addColorStop(0.5, '#bae6fd');
+        skyGrad.addColorStop(1, '#fef08a');
+      } else {
+        skyGrad.addColorStop(0, '#38bdf8');
+        skyGrad.addColorStop(1, '#bae6fd');
+      }
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // 虹エフェクト
+      if (weather.id === 'rainbow') {
+        ctx.save();
+        ctx.globalAlpha = 0.32;
+        const rainbowColors = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
+        rainbowColors.forEach((col, idx) => {
+          ctx.beginPath();
+          ctx.arc(W * 0.5, H * 0.85, Math.min(W, H) * (0.68 - idx * 0.025), Math.PI, 0);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 7;
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // ふわふわ浮かぶ背景の雲
+      drawCloud(ctx, ((now * 0.015) % (W + 160)) - 80, H * 0.14, 0.9);
+      drawCloud(ctx, ((now * 0.009 + 220) % (W + 180)) - 90, H * 0.24, 0.7);
+
+      // 2. 浮島（アイソメトリック農地ベース）の計算
+      const N = state.gridSize;
+      const maxIsoWidth = W * 0.84;
+      const maxIsoHeight = H * 0.68;
+      const tileW = Math.min(maxIsoWidth / N, (maxIsoHeight / N) * 1.85);
+      const tileH = tileW * 0.54;
+
+      const originX = W / 2;
+      const originY = H * 0.5 - ((N - 1) * tileH) / 2 + 12;
+
+      // 浮島の立体土台（厚み）
+      const topPt = { x: originX, y: originY - tileH * 0.65 };
+      const rightPt = { x: originX + (N * tileW) / 2 + 14, y: originY + ((N - 1) * tileH) / 2 };
+      const bottomPt = { x: originX, y: originY + (N * tileH) - tileH * 0.35 + 10 };
+      const leftPt = { x: originX - (N * tileW) / 2 - 14, y: originY + ((N - 1) * tileH) / 2 };
+
+      // 浮島の岩肌・草縁
+      ctx.beginPath();
+      ctx.moveTo(leftPt.x, leftPt.y);
+      ctx.lineTo(bottomPt.x, bottomPt.y);
+      ctx.lineTo(rightPt.x, rightPt.y);
+      ctx.lineTo(rightPt.x, rightPt.y + 26);
+      ctx.lineTo(bottomPt.x, bottomPt.y + 34);
+      ctx.lineTo(leftPt.x, leftPt.y + 26);
+      ctx.closePath();
+      ctx.fillStyle = '#78350f';
+      ctx.fill();
+
+      // 浮島の芝生面
+      ctx.beginPath();
+      ctx.moveTo(topPt.x, topPt.y);
+      ctx.lineTo(rightPt.x, rightPt.y);
+      ctx.lineTo(bottomPt.x, bottomPt.y);
+      ctx.lineTo(leftPt.x, leftPt.y);
+      ctx.closePath();
+      ctx.fillStyle = '#4ade80';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#16a34a';
+      ctx.stroke();
+
+      // 3. 各畑タイルの描画
+      tileBounds = [];
+      for (let row = 0; row < N; row++) {
+        for (let col = 0; col < N; col++) {
+          const idx = row * N + col;
+          const plot = state.plots[idx];
+
+          const cx = originX + (col - row) * (tileW / 2);
+          const cy = originY + (col + row) * (tileH / 2);
+
+          tileBounds[idx] = { x: cx, y: cy, rx: tileW * 0.46, ry: tileH * 0.46 };
+
+          const pad = 0.91;
+          const hw = (tileW / 2) * pad;
+          const hh = (tileH / 2) * pad;
+
+          // 土の色（水分量に応じて濃くなる）
+          const moistureRatio = plot.water / 100;
+          const soilColor = moistureRatio > 0.45 ? '#5c3a21' : '#925e34';
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - hh);
+          ctx.lineTo(cx + hw, cy);
+          ctx.lineTo(cx, cy + hh);
+          ctx.lineTo(cx - hw, cy);
+          ctx.closePath();
+          ctx.fillStyle = soilColor;
+          ctx.fill();
+
+          // ホバーハイライト or 完熟キラキラ枠
+          const isReady = plot.cropId && plot.growth >= 100;
+          if (idx === hoveredTileIndex) {
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#facc15';
+            ctx.stroke();
+          } else if (isReady) {
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = plot.isGolden ? '#fde047' : '#86efac';
+            ctx.stroke();
+          } else {
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#451a03';
+            ctx.stroke();
+          }
+
+          // 畝（うね）のライン
+          ctx.beginPath();
+          ctx.moveTo(cx - hw * 0.45, cy - hh * 0.1);
+          ctx.lineTo(cx + hw * 0.1, cy + hh * 0.45);
+          ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // 4. 作物の描画
+          if (plot.cropId) {
+            const crop = CROPS[plot.cropId];
+            const progress = plot.growth / 100;
+
+            if (progress < 0.35) {
+              // 発芽（かわいい双葉）
+              drawSprout(ctx, cx, cy, 0.85);
+            } else if (progress < 1.0) {
+              // 成長中
+              drawSprout(ctx, cx, cy, 1.25);
+              // 成長プログレスバー（ミニ）
+              const bw = tileW * 0.5;
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+              ctx.fillRect(cx - bw / 2, cy + hh * 0.35, bw, 4);
+              ctx.fillStyle = '#4ade80';
+              ctx.fillRect(cx - bw / 2, cy + hh * 0.35, bw * progress, 4);
+            } else {
+              // 完熟！バウンスアニメーション付きで絵文字描画
+              const bounce = Math.sin(now * 0.007 + idx) * 3.5;
+              const scale = plot.isGiant ? 1.45 : 1.1;
+              const fontSize = Math.round(tileW * 0.36 * scale);
+
+              // レアオーラ
+              if (plot.isGolden || plot.isGiant) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy - 6 + bounce, fontSize * 0.55, 0, Math.PI * 2);
+                ctx.fillStyle = plot.isGolden ? 'rgba(250, 204, 21, 0.38)' : 'rgba(251, 146, 60, 0.32)';
+                ctx.fill();
+                ctx.restore();
+              }
+
+              ctx.font = `${fontSize}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(crop.icon, cx, cy - 6 + bounce);
+
+              // 収穫サインバッジ
+              ctx.fillStyle = plot.isGolden ? '#f59e0b' : '#16a34a';
+              ctx.beginPath();
+              ctx.arc(cx + hw * 0.45, cy - hh * 0.45 + bounce * 0.5, 6, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#fff';
+              ctx.font = 'bold 9px sans-serif';
+              ctx.fillText('!', cx + hw * 0.45, cy - hh * 0.45 + bounce * 0.5);
+            }
+          }
+        }
+      }
+
+      // 5. 雨・嵐の天候パーティクル描画
+      if (weather.id === 'rain' || weather.id === 'storm') {
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+        ctx.lineWidth = 1.5;
+        for (let r = 0; r < 35; r++) {
+          const rx = ((r * 73 + now * 0.25) % W);
+          const ry = ((r * 41 + now * 0.65) % H);
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 4, ry + 12);
+          ctx.stroke();
+        }
+      }
+
+      // 6. ヒットパーティクル＆ポップアップテキスト描画
+      particles.forEach(pt => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = '800 13px "M PLUS Rounded 1c", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      });
+    }
+
+    function drawCloud(ctx, x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.arc(20, -6, 26, 0, Math.PI * 2);
+      ctx.arc(44, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSprout(ctx, x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 2);
+      ctx.lineTo(0, -8);
+      ctx.stroke();
+
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.ellipse(-6, -8, 6, 3.5, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(6, -8, 6, 3.5, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function addFloatingText(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, life: 1.15, vy: -32 });
+    }
+
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 25 + Math.random() * 55;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 20,
+          color,
+          size: 2.5 + Math.random() * 3,
+          life: 0.7 + Math.random() * 0.4
+        });
+      }
+    }
+
+    function updateVisualEffects(dt) {
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt * 0.85;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 90 * dt;
+        pt.life -= dt * 1.2;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    // =========================================================================
+    // 11. マウス＆タッチ操作（連続ドラッグ作業対応）
+    // =========================================================================
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    }
+
+    function findTileAt(x, y) {
+      for (let i = 0; i < tileBounds.length; i++) {
+        const b = tileBounds[i];
+        // ひし形（マンハッタン距離）判定
+        const dx = Math.abs(x - b.x) / b.rx;
+        const dy = Math.abs(y - b.y) / b.ry;
+        if (dx + dy <= 1.05) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    function updateTileInspector(index) {
+      const el = document.getElementById('tile-inspector');
+      if (index === -1 || !state.plots[index]) {
+        el.style.opacity = '0';
+        return;
+      }
+      const p = state.plots[index];
+      const cropName = p.cropId ? `${CROPS[p.cropId].name} (${Math.floor(p.growth)}%)` : '更地';
+      el.textContent = `区画#${index + 1}: ${cropName} ｜ 💧水分 ${Math.round(p.water)}% ｜ 🌱肥沃度 ${Math.round(p.fertility)}%`;
+      el.style.opacity = '1';
+    }
+
+    let lastInteractedTile = -1;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      sfx.init();
+      isPointerDown = true;
+      const { x, y } = getCanvasCoords(e);
+      const idx = findTileAt(x, y);
+      hoveredTileIndex = idx;
+      updateTileInspector(idx);
+      if (idx !== -1) {
+        lastInteractedTile = idx;
+        interactWithPlot(idx);
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      const { x, y } = getCanvasCoords(e);
+      const idx = findTileAt(x, y);
+      hoveredTileIndex = idx;
+      updateTileInspector(idx);
+
+      if (isPointerDown && idx !== -1 && idx !== lastInteractedTile) {
+        lastInteractedTile = idx;
+        interactWithPlot(idx);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      isPointerDown = false;
+      lastInteractedTile = -1;
+    });
+
+    // =========================================================================
+    // 12. UI レンダリング関数群
+    // =========================================================================
+    function updateHeaderUI() {
+      document.getElementById('ui-money').textContent = `${Math.floor(state.money).toLocaleString()} G`;
+      document.getElementById('ui-level').textContent = state.level;
+      const nextXp = state.level * 100;
+      const pct = Math.min(100, Math.round((state.xp / nextXp) * 100));
+      document.getElementById('ui-xp-bar').style.width = `${pct}%`;
+
+      document.getElementById('ui-grid-size').textContent = `${state.gridSize} × ${state.gridSize}`;
+      document.getElementById('sell-all-value').textContent = calculateInventoryValue().toLocaleString();
+
+      // 農地拡張ボタン表示更新
+      const expandBtn = document.getElementById('btn-expand-land');
+      const nextExp = LAND_EXPANSIONS.find(e => e.size === state.gridSize + 1);
+      if (nextExp) {
+        expandBtn.classList.remove('hidden');
+        expandBtn.innerHTML = `<span>🚜 農地拡張 (${nextExp.size}×${nextExp.size}へ)</span><span class="bg-black/20 px-1.5 py-0.5 rounded text-[11px]">${nextExp.cost.toLocaleString()} G</span>`;
+      } else {
+        expandBtn.innerHTML = `<span>👑 最大農地 (5×5) 達成!</span>`;
+        expandBtn.disabled = true;
+      }
+    }
+
+    function updateWeatherUI() {
+      const w = WEATHERS[weatherIndex];
+      document.getElementById('ui-weather-icon').textContent = w.icon;
+      document.getElementById('ui-weather-name').textContent = w.name;
+      document.getElementById('ui-weather-effect-desc').textContent = `${w.icon} ${w.desc}`;
+      renderMarket();
+    }
+
+    function renderToolbar() {
+      const container = document.getElementById('toolbar-container');
+      const tools = [
+        { id: 'water', icon: '🚿', name: 'じょうろ', sub: '無料' },
+        { id: 'fertilizer', icon: '🧪', name: '栄養肥料', sub: '20G' },
+        ...Object.values(CROPS).map(c => ({
+          id: `seed_${c.id}`,
+          icon: c.icon,
+          name: c.name,
+          sub: state.level >= c.unlockLv ? `${c.seedCost}G` : `Lv.${c.unlockLv}`,
+          locked: state.level < c.unlockLv
+        }))
+      ];
+
+      container.innerHTML = tools.map(t => {
+        const isActive = selectedTool === t.id;
+        return `
+          <button
+            data-tool="${t.id}"
+            ${t.locked ? 'disabled' : ''}
+            class="tool-btn btn-craft flex flex-col items-center justify-center p-2 rounded-2xl border text-center transition ${
+              isActive
+                ? 'bg-amber-100 border-amber-500 tool-active'
+                : t.locked
+                  ? 'bg-slate-100 border-slate-200 opacity-60'
+                  : 'bg-white hover:bg-emerald-50 border-slate-200'
+            }"
+          >
+            <span class="text-xl sm:text-2xl leading-none">${t.locked ? '🔒' : t.icon}</span>
+            <span class="text-[11px] font-extrabold text-slate-800 mt-1 truncate w-full">${t.name}</span>
+            <span class="text-[10px] font-bold ${isActive ? 'text-amber-700' : 'text-slate-500'}">${t.sub}</span>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sfx.init();
+          selectedTool = btn.dataset.tool;
+          const activeTool = tools.find(x => x.id === selectedTool);
+          document.getElementById('selected-tool-label').textContent = `選択中: ${activeTool ? activeTool.name : ''}`;
+          renderToolbar();
+        });
+      });
+    }
+
+    function renderMarket() {
+      const container = document.getElementById('market-list');
+      container.innerHTML = Object.values(CROPS).map(crop => {
+        const qty = state.inventory[crop.id] || 0;
+        const price = getCropCurrentPrice(crop.id);
+        const trend = marketTrends[crop.id];
+        const trendBadge = trend === 'up'
+          ? '<span class="text-rose-600 font-extrabold">↑高騰</span>'
+          : trend === 'down'
+            ? '<span class="text-blue-600 font-extrabold">↓安値</span>'
+            : '<span class="text-slate-400 font-bold">→安定</span>';
+
+        return `
+          <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-xl">${crop.icon}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <span class="truncate">${crop.name}</span>
+                  <span class="text-[10px]">${trendBadge}</span>
+                </div>
+                <div class="text-[11px] font-bold text-slate-500">
+                  単価: <span class="text-amber-600 font-extrabold">${price.toLocaleString()} G</span> / 在庫: <span class="text-emerald-700 font-extrabold">${qty}</span>
+                </div>
+              </div>
+            </div>
+            <button
+              data-sell="${crop.id}"
+              ${qty <= 0 ? 'disabled' : ''}
+              class="sell-one-btn btn-craft px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0"
+            >
+              出荷 (${(qty * price).toLocaleString()}G)
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.sell-one-btn').forEach(btn => {
+        btn.addEventListener('click', () => sellCrop(btn.dataset.sell));
+      });
+    }
+
+    function renderUpgrades() {
+      const container = document.getElementById('upgrades-grid');
+      container.innerHTML = UPGRADES_DEF.map(u => {
+        const lv = state.upgrades[u.id] || 0;
+        const isMax = lv >= u.maxLv;
+        const cost = Math.round(u.baseCost * Math.pow(u.costMult, lv));
+
+        return `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-gradient-to-br from-purple-50/80 to-indigo-50/70 border border-purple-200">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-xl shadow-sm border border-purple-100 shrink-0">
+                ${u.icon}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-extrabold text-slate-900 truncate">${u.name}</span>
+                  <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-purple-200 text-purple-900 shrink-0">Lv.${lv}/${u.maxLv}</span>
+                </div>
+                <p class="text-[11px] font-bold text-slate-600 mt-0.5 leading-snug">${u.desc(lv)}</p>
+              </div>
+            </div>
+            <button
+              data-upgrade="${u.id}"
+              ${isMax ? 'disabled' : ''}
+              class="upgrade-btn btn-craft px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold shrink-0"
+            >
+              ${isMax ? 'MAX' : `${cost.toLocaleString()} G`}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.upgrade-btn').forEach(btn => {
+        btn.addEventListener('click', () => buyUpgrade(btn.dataset.upgrade));
+      });
+    }
+
+    function renderQuest() {
+      const q = state.quest;
+      document.getElementById('quest-title').textContent = q.title;
+      document.getElementById('quest-reward').textContent = `報酬: +${q.rewardMoney.toLocaleString()} G & 経験値 +${q.rewardXp}`;
+      document.getElementById('quest-progress-text').textContent = `${q.current} / ${q.targetCount}`;
+      const pct = Math.min(100, Math.round((q.current / q.targetCount) * 100));
+      document.getElementById('quest-progress-bar').style.width = `${pct}%`;
+    }
+
+    function renderAllUI() {
+      updateHeaderUI();
+      updateWeatherUI();
+      renderToolbar();
+      renderMarket();
+      renderUpgrades();
+      renderQuest();
+    }
+
+    // =========================================================================
+    // 13. ユーティリティ＆イベントバインド
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-900/95 text-white border-emerald-400',
+        error: 'bg-rose-900/95 text-white border-rose-400',
+        info: 'bg-slate-900/95 text-white border-slate-500'
+      };
+      el.className = `px-3.5 py-2.5 rounded-2xl border-l-4 shadow-xl text-xs font-extrabold transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+
+      requestAnimationFrame(() => {
+        el.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    // 各種ボタンイベント
+    document.getElementById('btn-login').addEventListener('click', handleGoogleLogin);
+    document.getElementById('btn-manual-save').addEventListener('click', () => saveToCloud(true));
+    document.getElementById('btn-sell-all').addEventListener('click', sellAllCrops);
+    document.getElementById('btn-expand-land').addEventListener('click', expandLand);
+    document.getElementById('btn-refresh-leaderboard').addEventListener('click', fetchLeaderboard);
+
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      sfx.enabled = !sfx.enabled;
+      e.currentTarget.textContent = sfx.enabled ? '🔊' : '🔇';
+      if (sfx.enabled) sfx.play('coin');
+    });
+
+    // ドメインエラーバナーのコピー＆閉じるボタン
+    document.getElementById('btn-copy-domain').addEventListener('click', () => {
+      const domain = window.location.hostname;
+      const tempInput = document.createElement('input');
+      tempInput.value = domain;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast(`ドメイン「${domain}」をクリップボードにコピーしました！`, 'success');
+    });
+
+    document.getElementById('btn-close-domain-banner').addEventListener('click', () => {
+      document.getElementById('domain-error-banner').classList.add('hidden');
+    });
+
+    // 定期オートセーブ（30秒ごと）
+    setInterval(() => {
+      saveToCloud(false);
+    }, 30000);
+
+    // =========================================================================
+    // 14. 初期化＆ゲームスタート
+    // =========================================================================
+    window.addEventListener('load', () => {
+      loadFromLocal();
+      resizeCanvas();
+      renderAllUI();
+      fetchLeaderboard();
+      lastTickTime = performance.now();
+      requestAnimationFrame(gameTick);
+    });
+  </script>
+</body>
+</html>
